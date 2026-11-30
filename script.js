@@ -1,60 +1,13 @@
+// Фреймворк: Vue 3 (практикум 10). Обрано Vue, бо він підключається
+// одним тегом script без Babel, а шаблон компонента пишеться майже
+// звичайним HTML, тож розмітку карток легко перенести у Vue.
 console.log('script.js підключено');
 
 const API_URL = 'https://jsonplaceholder.typicode.com/photos';
 const DEFAULT_ALBUM_ID = 1;
 const PHOTOS_LIMIT = 12;
 
-const placeholderCard = document.querySelector('#placeholder-card');
-placeholderCard.remove();
-
 const CURRENT_YEAR = 2026;
-
-const works = [
-    {
-        title: 'Львівська вулиця',
-        year: 2025,
-        category: 'вулична',
-        image: 'assets/img/street.png',
-        description: 'Вулиця старого Львова з жовтим трамваєм',
-    },
-    {
-        title: 'Провулок',
-        year: 2024,
-        category: 'вулична',
-        image: 'assets/img/clock.png',
-        description: 'Вузький провулок з годинником на стіні та аркою',
-    },
-    {
-        title: 'Будинок',
-        year: 2023,
-        category: 'архітектура',
-        image: 'assets/img/house.png',
-        description: 'Фасад старовинного будинку з ліпниною й балконом',
-    },
-    {
-        title: 'Цвинтар',
-        year: 2022,
-        category: 'архітектура',
-        image: 'assets/img/cemetry.png',
-        description: 'Кам’яний надгробок зі скульптурою серед дерев',
-    },
-    {
-        title: 'Магія чисел',
-        year: 2021,
-        category: 'вулична',
-        image: 'assets/img/numbers.png',
-        description: 'Вхід до бару з цифрами 69 на вивісці',
-    },
-    {
-        title: 'Дзвіниця',
-        year: 2024,
-        category: 'архітектура',
-        image: 'assets/img/cathedral.png',
-        description: 'Дзвіниця із зеленим куполом на тлі хмар',
-    },
-];
-
-const listContainer = document.querySelector('#gallery');
 
 // Виводить у консоль роботи заданої категорії і повертає їх кількість
 function printWorksByCategory(list, category) {
@@ -88,133 +41,202 @@ function markOldWorks(list) {
 // Повертає true, якщо роботі не більше 2 років
 const isRecent = year => (CURRENT_YEAR - year) <= 2;
 
-printWorksByCategory(works, 'вулична');
-printWorksByCategory(works, 'архітектура');
-
-markOldWorks(works);
-
-console.log('Перевірка isRecent:');
-for (const work of works) {
-    const recent = isRecent(work.year);
-    const status = recent ? 'нова робота' : 'не нова';
-    console.log(`${work.title} (${work.year}): ${recent} – ${status}`);
+function printRecentCheck(list) {
+    console.log('Перевірка isRecent:');
+    for (const work of list) {
+        const recent = isRecent(work.year);
+        const status = recent ? 'нова робота' : 'не нова';
+        console.log(`${work.title} (${work.year}): ${recent} – ${status}`);
+    }
 }
 
-// Очищає контейнер (за замовчуванням #gallery) і створює картку article
-// для кожного елемента масиву: фото з src і alt (або заглушка), назва в h3,
-// у p – рік або номер фото з API; нові роботи отримують клас recent
-function renderGallery(list, container = listContainer) {
+const PortfolioItem = {
+    props: {
+        title: String,
+        year: Number,
+        category: String,
+        thumbnailUrl: String,
+        description: String,
+        recent: Boolean,
+    },
+    data() {
+        return { expanded: false };
+    },
+    methods: {
+        toggleDescription() {
+            this.expanded = !this.expanded;
+        },
+    },
+    template: `
+        <article class="card" :class="{ recent, expanded }"
+                 :data-category="category">
+            <img v-if="thumbnailUrl" :src="thumbnailUrl" :alt="description">
+            <div v-else class="card-no-photo">Фото ще не додано</div>
+            <div class="card-caption">
+                <h3>{{ title }}</h3>
+                <p class="card-year">{{ year }}</p>
+                <button type="button" class="card-toggle"
+                        :aria-expanded="expanded"
+                        @click="toggleDescription">
+                    {{ expanded ? 'Згорнути опис' : 'Показати опис' }}
+                </button>
+                <p v-if="expanded" class="card-description">
+                    {{ description || 'Опис ще не додано' }}.
+                    Категорія: {{ category }}.
+                </p>
+            </div>
+        </article>`,
+};
+
+const worksApp = Vue.createApp({
+    components: { PortfolioItem },
+    data() {
+        return {
+            works: [
+                {
+                    id: 1,
+                    title: 'Львівська вулиця',
+                    year: 2025,
+                    category: 'вулична',
+                    image: 'assets/img/street.png',
+                    description: 'Вулиця старого Львова з жовтим трамваєм',
+                },
+                {
+                    id: 2,
+                    title: 'Провулок',
+                    year: 2024,
+                    category: 'вулична',
+                    image: 'assets/img/clock.png',
+                    description: 'Вузький провулок з годинником і аркою',
+                },
+                {
+                    id: 3,
+                    title: 'Будинок',
+                    year: 2023,
+                    category: 'архітектура',
+                    image: 'assets/img/house.png',
+                    description: 'Фасад будинку з ліпниною та балконом',
+                },
+                {
+                    id: 4,
+                    title: 'Цвинтар',
+                    year: 2022,
+                    category: 'архітектура',
+                    image: 'assets/img/cemetry.png',
+                    description: 'Надгробок зі скульптурою серед дерев',
+                },
+                {
+                    id: 5,
+                    title: 'Магія чисел',
+                    year: 2021,
+                    category: 'вулична',
+                    image: 'assets/img/numbers.png',
+                    description: 'Вхід до бару з цифрами 69 на вивісці',
+                },
+                {
+                    id: 6,
+                    title: 'Дзвіниця',
+                    year: 2024,
+                    category: 'архітектура',
+                    image: 'assets/img/cathedral.png',
+                    description: 'Дзвіниця із зеленим куполом на тлі хмар',
+                },
+            ],
+            selectedCategory: 'all',
+            newWork: { title: '', year: null, category: 'вулична' },
+            yearError: '',
+        };
+    },
+    computed: {
+        visibleWorks() {
+            if (this.selectedCategory === 'all') {
+                return this.works;
+            }
+            return this.works.filter(
+                work => work.category === this.selectedCategory);
+        },
+        countText() {
+            const total = this.works.length;
+            if (this.selectedCategory === 'all') {
+                return `Робіт у галереї: ${total}`;
+            }
+            return `Показано ${this.visibleWorks.length} з ${total} робіт`;
+        },
+    },
+    watch: {
+        'newWork.year'(year) {
+            const max = CURRENT_YEAR;
+            if (typeof year === 'number' && year > max) {
+                this.yearError = `Рік не може бути більшим за ${max}`;
+            } else {
+                this.yearError = '';
+            }
+            this.$refs.yearInput.setCustomValidity(this.yearError);
+        },
+    },
+    methods: {
+        isNew(year) {
+            return isRecent(year);
+        },
+        addWork(event) {
+            const work = {
+                id: Date.now(),
+                title: this.newWork.title.trim(),
+                year: this.newWork.year,
+                category: this.newWork.category,
+                image: '',
+                description: '',
+            };
+            this.works.push(work);
+            event.target.reset();
+            this.newWork = { title: '', year: null, category: 'вулична' };
+            console.log(`Додано роботу: ${work.title} (${work.year})`);
+        },
+    },
+    mounted() {
+        printWorksByCategory(this.works, 'вулична');
+        printWorksByCategory(this.works, 'архітектура');
+        markOldWorks(this.works);
+        printRecentCheck(this.works);
+    },
+});
+
+worksApp.mount('#works');
+
+// Ручний рендер карток через DOM API (практикум 7). Галерею робіт
+// (#gallery) тепер рендерить Vue-компонент PortfolioItem, тому функцію
+// залишено тільки для секції «Натхнення» з фото з API (практикум 9)
+function renderGallery(list, container) {
     container.innerHTML = '';
-    list.forEach(work => {
+    list.forEach(photo => {
         const card = document.createElement('article');
         card.classList.add('card');
-        if (work.category) {
-            card.dataset.category = work.category;
-        }
-        if (isRecent(work.year)) {
-            card.classList.add('recent');
-        }
 
-        let media;
-        if (work.image) {
-            media = document.createElement('img');
-            media.src = work.image;
-            media.alt = work.description;
-        } else {
-            media = document.createElement('div');
-            media.classList.add('card-no-photo');
-            media.textContent = 'Фото ще не додано';
-        }
+        const img = document.createElement('img');
+        img.src = photo.image;
+        img.alt = photo.description;
 
         const caption = document.createElement('div');
         caption.classList.add('card-caption');
 
         const title = document.createElement('h3');
-        title.textContent = work.title;
+        title.textContent = photo.title;
 
         const meta = document.createElement('p');
         meta.classList.add('card-year');
-        meta.textContent = work.id ? `Фото №${work.id}` : work.year;
+        meta.textContent = `Фото №${photo.id}`;
 
         caption.append(title, meta);
-        card.append(media, caption);
+        card.append(img, caption);
         container.append(card);
     });
 }
-
-renderGallery(works);
-
-const projectsCount = document.querySelector('#projects-count');
-const categoryFilter = document.querySelector('#category-filter');
-const form = document.querySelector('#work-form');
-const titleInput = document.querySelector('#work-title');
-const yearInput = document.querySelector('#work-year');
-const categorySelect = document.querySelector('#work-category');
-const yearError = document.querySelector('#year-error');
-
-// Ховає картки, чия категорія не збігається з обраною у фільтрі,
-// і оновлює підсумок у #projects-count
-function applyFilter() {
-    const chosen = categoryFilter.value;
-    const total = works.length;
-    let visible = 0;
-    listContainer.querySelectorAll('.card').forEach(card => {
-        const hide = chosen !== 'all' && card.dataset.category !== chosen;
-        card.classList.toggle('hidden', hide);
-        if (!hide) {
-            visible++;
-        }
-    });
-    if (chosen === 'all') {
-        projectsCount.textContent = `Робіт у галереї: ${total}`;
-    } else {
-        projectsCount.textContent = `Показано ${visible} з ${total} робіт`;
-    }
-}
-
-applyFilter();
-
-// Подія change на фільтрі: показує лише роботи обраної категорії
-categoryFilter.addEventListener('change', applyFilter);
-
-// Подія input на полі року: рік не може бути в майбутньому
-yearInput.addEventListener('input', () => {
-    if (yearInput.value !== '' && Number(yearInput.value) > CURRENT_YEAR) {
-        const message = `Рік не може бути більшим за ${CURRENT_YEAR}`;
-        yearInput.setCustomValidity(message);
-        yearError.textContent = message;
-    } else {
-        yearInput.setCustomValidity('');
-        yearError.textContent = '';
-    }
-});
-
-// Подія submit форми: додає нову роботу в масив і перемальовує галерею
-// без перезавантаження сторінки
-form.addEventListener('submit', event => {
-    event.preventDefault();
-
-    const newWork = {
-        title: titleInput.value.trim(),
-        year: Number(yearInput.value),
-        category: categorySelect.value,
-        image: '',
-        description: '',
-    };
-
-    works.push(newWork);
-    renderGallery(works);
-    applyFilter();
-    form.reset();
-    console.log(`Додано роботу: ${newWork.title} (${newWork.year})`);
-});
 
 const albumInput = document.querySelector('#album-id');
 const reloadButton = document.querySelector('#reload-btn');
 const apiStatus = document.querySelector('#api-status');
 const apiGallery = document.querySelector('#api-gallery');
 
-// Показує текст стану під кнопкою; помилки виділяються класом error
 function showStatus(text, isError = false) {
     apiStatus.textContent = text;
     apiStatus.classList.toggle('error', isError);
@@ -266,7 +288,6 @@ async function loadData() {
     }
 }
 
-// Подія click на кнопці «Оновити»: повторний запит без перезавантаження
 reloadButton.addEventListener('click', loadData);
 
 loadData();

@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js" defer></script>
     <script src="script.js" defer></script>
 </head>
 <body>
@@ -39,42 +40,49 @@
         </ul>
     </aside>
 
-    <section id="works">
+    <section id="works" v-cloak>
         <h2>Роботи</h2>
         <div class="works-toolbar">
             <label for="category-filter">Категорія</label>
-            <select id="category-filter">
+            <select id="category-filter" v-model="selectedCategory">
                 <option value="all">Усі роботи</option>
                 <option value="вулична">Вулична</option>
                 <option value="архітектура">Архітектура</option>
                 <option value="портрет">Портрет</option>
             </select>
         </div>
-        <p id="projects-count">Робіт у галереї: 1</p>
+        <p id="projects-count">{{ countText }}</p>
         <div class="works-grid" id="gallery">
-            <article class="card" id="placeholder-card">
-                <img src="assets/img/street.png" alt="Львівська вулиця">
-                <div class="card-caption">
-                    <h3>Львівська вулиця</h3>
-                    <p class="card-year">2025</p>
-                </div>
-            </article>
+            <portfolio-item
+                    v-for="work in visibleWorks"
+                    :key="work.id"
+                    :title="work.title"
+                    :year="work.year"
+                    :category="work.category"
+                    :thumbnail-url="work.image"
+                    :description="work.description"
+                    :recent="isNew(work.year)"
+            ></portfolio-item>
         </div>
 
-        <form id="work-form" class="work-form">
+        <form id="work-form" class="work-form" @submit.prevent="addWork">
             <h3>Додати роботу</h3>
             <div class="form-field">
                 <label for="work-title">Назва роботи</label>
-                <input type="text" id="work-title" name="title" required>
+                <input type="text" id="work-title" name="title" required
+                       v-model="newWork.title">
             </div>
             <div class="form-field">
                 <label for="work-year">Рік зйомки</label>
-                <input type="number" id="work-year" name="year" required min="2000">
-                <p class="form-error" id="year-error" aria-live="polite"></p>
+                <input type="number" id="work-year" name="year" required min="2000"
+                       v-model.number="newWork.year" ref="yearInput">
+                <p class="form-error" id="year-error" aria-live="polite">
+                    {{ yearError }}
+                </p>
             </div>
             <div class="form-field">
                 <label for="work-category">Категорія</label>
-                <select id="work-category" name="category">
+                <select id="work-category" name="category" v-model="newWork.category">
                     <option value="вулична">Вулична</option>
                     <option value="архітектура">Архітектура</option>
                     <option value="портрет">Портрет</option>
