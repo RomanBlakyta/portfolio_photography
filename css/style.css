@@ -236,7 +236,8 @@ input {
 
 select:focus,
 input:focus,
-.work-form button:focus {
+.work-form button:focus,
+.api-toolbar button:focus {
     outline: 2px solid var(--color-text);
     outline-offset: 2px;
 }
@@ -277,7 +278,8 @@ input:focus,
     color: var(--color-error);
 }
 
-.work-form button {
+.work-form button,
+.api-toolbar button {
     justify-self: start;
     font: inherit;
     font-weight: 500;
@@ -287,6 +289,44 @@ input:focus,
     border-radius: 2px;
     padding: 10px 24px;
     cursor: pointer;
+}
+
+.section-note {
+    margin: -8px 0 16px;
+    font-size: 0.875rem;
+    color: var(--color-muted);
+}
+
+.api-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+    font-size: 0.875rem;
+}
+
+.api-toolbar input {
+    width: 80px;
+}
+
+.api-toolbar button:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+#api-status {
+    margin: 0;
+    color: var(--color-muted);
+}
+
+#api-status.error {
+    color: var(--color-error);
+}
+
+#api-gallery {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 32px 24px;
 }
 
 .card:hover img {

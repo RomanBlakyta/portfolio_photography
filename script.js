@@ -1,5 +1,9 @@
 console.log('script.js підключено');
 
+const API_URL = 'https://jsonplaceholder.typicode.com/photos';
+const DEFAULT_ALBUM_ID = 1;
+const PHOTOS_LIMIT = 12;
+
 const placeholderCard = document.querySelector('#placeholder-card');
 placeholderCard.remove();
 
@@ -96,15 +100,17 @@ for (const work of works) {
     console.log(`${work.title} (${work.year}): ${recent} – ${status}`);
 }
 
-// Очищає галерею і створює картку article для кожної роботи масиву:
-// фото з src і alt (або заглушка, якщо фото немає), назва в h3, рік у p;
-// нові роботи отримують клас recent
-function renderGallery(list) {
-    listContainer.innerHTML = '';
+// Очищає контейнер (за замовчуванням #gallery) і створює картку article
+// для кожного елемента масиву: фото з src і alt (або заглушка), назва в h3,
+// у p – рік або номер фото з API; нові роботи отримують клас recent
+function renderGallery(list, container = listContainer) {
+    container.innerHTML = '';
     list.forEach(work => {
         const card = document.createElement('article');
         card.classList.add('card');
-        card.dataset.category = work.category;
+        if (work.category) {
+            card.dataset.category = work.category;
+        }
         if (isRecent(work.year)) {
             card.classList.add('recent');
         }
@@ -126,13 +132,13 @@ function renderGallery(list) {
         const title = document.createElement('h3');
         title.textContent = work.title;
 
-        const year = document.createElement('p');
-        year.classList.add('card-year');
-        year.textContent = work.year;
+        const meta = document.createElement('p');
+        meta.classList.add('card-year');
+        meta.textContent = work.id ? `Фото №${work.id}` : work.year;
 
-        caption.append(title, year);
+        caption.append(title, meta);
         card.append(media, caption);
-        listContainer.append(card);
+        container.append(card);
     });
 }
 
@@ -202,3 +208,65 @@ form.addEventListener('submit', event => {
     form.reset();
     console.log(`Додано роботу: ${newWork.title} (${newWork.year})`);
 });
+
+const albumInput = document.querySelector('#album-id');
+const reloadButton = document.querySelector('#reload-btn');
+const apiStatus = document.querySelector('#api-status');
+const apiGallery = document.querySelector('#api-gallery');
+
+// Показує текст стану під кнопкою; помилки виділяються класом error
+function showStatus(text, isError = false) {
+    apiStatus.textContent = text;
+    apiStatus.classList.toggle('error', isError);
+}
+
+// Завантажує фото альбому з JSONPlaceholder
+// (https://jsonplaceholder.typicode.com/photos?albumId=1) і виводить
+// перші PHOTOS_LIMIT фото в секцію «Натхнення» через renderGallery
+async function loadData() {
+    const albumId = Number(albumInput.value) || DEFAULT_ALBUM_ID;
+    showStatus('Завантаження…');
+    reloadButton.disabled = true;
+
+    try {
+        const response = await fetch(`${API_URL}?albumId=${albumId}`);
+        if (response.status === 404) {
+            throw new Error('Альбом не знайдено');
+        }
+        if (!response.ok) {
+            throw new Error('Сервер тимчасово недоступний');
+        }
+
+        const photos = await response.json();
+        console.log(photos);
+        if (photos.length === 0) {
+            throw new Error('Альбом не знайдено');
+        }
+
+        const items = photos.slice(0, PHOTOS_LIMIT).map(photo => ({
+            id: photo.id,
+            title: photo.title,
+            image: photo.thumbnailUrl,
+            description: photo.title,
+        }));
+        renderGallery(items, apiGallery);
+        const total = photos.length;
+        showStatus(`Альбом №${albumId}: ${items.length} з ${total} фото`);
+    } catch (error) {
+        console.error(error);
+        apiGallery.innerHTML = '';
+        if (error instanceof TypeError) {
+            showStatus('Не вдалося завантажити фото. Перевірте ' +
+                'з’єднання і натисніть «Оновити».', true);
+        } else {
+            showStatus(error.message, true);
+        }
+    } finally {
+        reloadButton.disabled = false;
+    }
+}
+
+// Подія click на кнопці «Оновити»: повторний запит без перезавантаження
+reloadButton.addEventListener('click', loadData);
+
+loadData();
