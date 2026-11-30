@@ -40,6 +40,15 @@
 
     <section id="works">
         <h2>Роботи</h2>
+        <div class="works-toolbar">
+            <label for="category-filter">Категорія</label>
+            <select id="category-filter">
+                <option value="all">Усі роботи</option>
+                <option value="вулична">Вулична</option>
+                <option value="архітектура">Архітектура</option>
+                <option value="портрет">Портрет</option>
+            </select>
+        </div>
         <p id="projects-count">Робіт у галереї: 1</p>
         <div class="works-grid" id="gallery">
             <article class="card" id="placeholder-card">
@@ -50,6 +59,28 @@
                 </div>
             </article>
         </div>
+
+        <form id="work-form" class="work-form">
+            <h3>Додати роботу</h3>
+            <div class="form-field">
+                <label for="work-title">Назва роботи</label>
+                <input type="text" id="work-title" name="title" required>
+            </div>
+            <div class="form-field">
+                <label for="work-year">Рік зйомки</label>
+                <input type="number" id="work-year" name="year" required min="2000">
+                <p class="form-error" id="year-error" aria-live="polite"></p>
+            </div>
+            <div class="form-field">
+                <label for="work-category">Категорія</label>
+                <select id="work-category" name="category">
+                    <option value="вулична">Вулична</option>
+                    <option value="архітектура">Архітектура</option>
+                    <option value="портрет">Портрет</option>
+                </select>
+            </div>
+            <button type="submit">Додати</button>
+        </form>
     </section>
 </main>
 <footer id="contacts">

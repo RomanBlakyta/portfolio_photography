@@ -97,7 +97,8 @@ for (const work of works) {
 }
 
 // Очищає галерею і створює картку article для кожної роботи масиву:
-// фото з src і alt, назва в h3, рік у p; нові роботи отримують клас recent
+// фото з src і alt (або заглушка, якщо фото немає), назва в h3, рік у p;
+// нові роботи отримують клас recent
 function renderGallery(list) {
     listContainer.innerHTML = '';
     list.forEach(work => {
@@ -108,9 +109,16 @@ function renderGallery(list) {
             card.classList.add('recent');
         }
 
-        const img = document.createElement('img');
-        img.src = work.image;
-        img.alt = work.description;
+        let media;
+        if (work.image) {
+            media = document.createElement('img');
+            media.src = work.image;
+            media.alt = work.description;
+        } else {
+            media = document.createElement('div');
+            media.classList.add('card-no-photo');
+            media.textContent = 'Фото ще не додано';
+        }
 
         const caption = document.createElement('div');
         caption.classList.add('card-caption');
@@ -123,7 +131,7 @@ function renderGallery(list) {
         year.textContent = work.year;
 
         caption.append(title, year);
-        card.append(img, caption);
+        card.append(media, caption);
         listContainer.append(card);
     });
 }
@@ -131,4 +139,66 @@ function renderGallery(list) {
 renderGallery(works);
 
 const projectsCount = document.querySelector('#projects-count');
-projectsCount.textContent = `Робіт у галереї: ${works.length}`;
+const categoryFilter = document.querySelector('#category-filter');
+const form = document.querySelector('#work-form');
+const titleInput = document.querySelector('#work-title');
+const yearInput = document.querySelector('#work-year');
+const categorySelect = document.querySelector('#work-category');
+const yearError = document.querySelector('#year-error');
+
+// Ховає картки, чия категорія не збігається з обраною у фільтрі,
+// і оновлює підсумок у #projects-count
+function applyFilter() {
+    const chosen = categoryFilter.value;
+    const total = works.length;
+    let visible = 0;
+    listContainer.querySelectorAll('.card').forEach(card => {
+        const hide = chosen !== 'all' && card.dataset.category !== chosen;
+        card.classList.toggle('hidden', hide);
+        if (!hide) {
+            visible++;
+        }
+    });
+    if (chosen === 'all') {
+        projectsCount.textContent = `Робіт у галереї: ${total}`;
+    } else {
+        projectsCount.textContent = `Показано ${visible} з ${total} робіт`;
+    }
+}
+
+applyFilter();
+
+// Подія change на фільтрі: показує лише роботи обраної категорії
+categoryFilter.addEventListener('change', applyFilter);
+
+// Подія input на полі року: рік не може бути в майбутньому
+yearInput.addEventListener('input', () => {
+    if (yearInput.value !== '' && Number(yearInput.value) > CURRENT_YEAR) {
+        const message = `Рік не може бути більшим за ${CURRENT_YEAR}`;
+        yearInput.setCustomValidity(message);
+        yearError.textContent = message;
+    } else {
+        yearInput.setCustomValidity('');
+        yearError.textContent = '';
+    }
+});
+
+// Подія submit форми: додає нову роботу в масив і перемальовує галерею
+// без перезавантаження сторінки
+form.addEventListener('submit', event => {
+    event.preventDefault();
+
+    const newWork = {
+        title: titleInput.value.trim(),
+        year: Number(yearInput.value),
+        category: categorySelect.value,
+        image: '',
+        description: '',
+    };
+
+    works.push(newWork);
+    renderGallery(works);
+    applyFilter();
+    form.reset();
+    console.log(`Додано роботу: ${newWork.title} (${newWork.year})`);
+});
