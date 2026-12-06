@@ -93,6 +93,88 @@ function loadInitialWorks() {
     return DEFAULT_WORKS.map(work => ({ ...work }));
 }
 
+const DB_NAME = 'PortfolioDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'works';
+const MIGRATED_KEY = 'portfolioWorksMigrated';
+
+let dbPromise = null;
+
+// Відкриває базу PortfolioDB версії 1. Під час першого відкриття
+// onupgradeneeded створює сховище works з ключем id. З’єднання
+// зберігається в dbPromise, щоб не відкривати базу для кожної операції
+function openDB() {
+    if (!dbPromise) {
+        dbPromise = new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, DB_VERSION);
+            request.onupgradeneeded = event => {
+                const db = event.target.result;
+                if (!db.objectStoreNames.contains(STORE_NAME)) {
+                    db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                }
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+    return dbPromise;
+}
+
+// Додає нову роботу або оновлює наявну з тим самим id:
+// put() у транзакції readwrite
+async function addItem(item) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(item);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+// Повертає всі роботи зі сховища works (транзакція readonly)
+async function getAllItems() {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const request = tx.objectStore(STORE_NAME).getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+    });
+}
+
+// Видаляє роботу з указаним id (транзакція readwrite)
+async function deleteItem(id) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+    });
+}
+
+// Одноразова міграція: якщо сховище works порожнє, переносить у нього
+// роботи з localStorage (або початкові, якщо там нічого немає) і ставить
+// прапорець, щоб не повторювати перенесення при наступних запусках
+async function migrateFromLocalStorage() {
+    if (localStorage.getItem(MIGRATED_KEY) === 'true') {
+        return;
+    }
+    const stored = await getAllItems();
+    if (stored.length === 0) {
+        const saved = loadFromLocalStorage();
+        const source = saved.length > 0 ? saved : DEFAULT_WORKS;
+        for (const work of source) {
+            await addItem(work);
+        }
+        const what = saved.length > 0
+            ? 'робіт з localStorage' : 'початкових робіт';
+        console.log(`IndexedDB: перенесено ${what} – ${source.length}`);
+    }
+    localStorage.setItem(MIGRATED_KEY, 'true');
+}
+
 // Виводить у консоль роботи заданої категорії і повертає їх кількість
 function printWorksByCategory(list, category) {
     console.log(`Роботи категорії «${category}»:`);
@@ -183,9 +265,10 @@ const worksApp = Vue.createApp({
     components: { PortfolioItem },
     data() {
         return {
-            works: loadInitialWorks(),
-            loaded: true,
+            works: [],
+            loaded: false,
             storageError: '',
+            dbReady: false,
             selectedCategory: 'all',
             newWork: {
                 title: '',
@@ -250,20 +333,44 @@ const worksApp = Vue.createApp({
             };
             return work;
         },
-        addWork(event) {
+        async reloadWorks() {
+            this.works = await getAllItems();
+        },
+        async addWork(event) {
             const work = this.readForm(event);
-            this.works.push(work);
-            saveToLocalStorage(this.works);
+            if (this.dbReady) {
+                await addItem(work);
+                await this.reloadWorks();
+            } else {
+                this.works.push(work);
+                saveToLocalStorage(this.works);
+            }
             console.log(`Додано роботу: ${work.title} (${work.year})`);
         },
-        removeWork(id) {
-            this.works = this.works.filter(work => work.id !== id);
-            saveToLocalStorage(this.works);
+        async removeWork(id) {
+            if (this.dbReady) {
+                await deleteItem(id);
+                await this.reloadWorks();
+            } else {
+                this.works = this.works.filter(work => work.id !== id);
+                saveToLocalStorage(this.works);
+            }
             console.log(`Видалено роботу з id ${id}`);
         },
     },
-    mounted() {
-        saveToLocalStorage(this.works);
+    async mounted() {
+        try {
+            await migrateFromLocalStorage();
+            await this.reloadWorks();
+            this.dbReady = true;
+        } catch (error) {
+            console.error('IndexedDB недоступна:', error);
+            this.storageError = 'Не вдалося відкрити сховище IndexedDB. ' +
+                'Роботи показано з резервної копії, а зміни збережуться ' +
+                'лише в localStorage.';
+            this.works = loadInitialWorks();
+        }
+        this.loaded = true;
         printWorksByCategory(this.works, 'вулична');
         printWorksByCategory(this.works, 'архітектура');
         markOldWorks(this.works);
