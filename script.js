@@ -9,6 +9,90 @@ const PHOTOS_LIMIT = 12;
 
 const CURRENT_YEAR = 2026;
 
+const STORAGE_KEY = 'portfolioWorks';
+
+// Початкові роботи: потрапляють у сховище лише під час першого запуску
+const DEFAULT_WORKS = [
+    {
+        id: 1,
+        title: 'Львівська вулиця',
+        year: 2025,
+        category: 'вулична',
+        imageUrl: 'assets/img/street.png',
+        description: 'Вулиця старого Львова з жовтим трамваєм',
+    },
+    {
+        id: 2,
+        title: 'Провулок',
+        year: 2024,
+        category: 'вулична',
+        imageUrl: 'assets/img/clock.png',
+        description: 'Вузький провулок з годинником і аркою',
+    },
+    {
+        id: 3,
+        title: 'Будинок',
+        year: 2023,
+        category: 'архітектура',
+        imageUrl: 'assets/img/house.png',
+        description: 'Фасад будинку з ліпниною та балконом',
+    },
+    {
+        id: 4,
+        title: 'Цвинтар',
+        year: 2022,
+        category: 'архітектура',
+        imageUrl: 'assets/img/cemetry.png',
+        description: 'Надгробок зі скульптурою серед дерев',
+    },
+    {
+        id: 5,
+        title: 'Магія чисел',
+        year: 2021,
+        category: 'вулична',
+        imageUrl: 'assets/img/numbers.png',
+        description: 'Вхід до бару з цифрами 69 на вивісці',
+    },
+    {
+        id: 6,
+        title: 'Дзвіниця',
+        year: 2024,
+        category: 'архітектура',
+        imageUrl: 'assets/img/cathedral.png',
+        description: 'Дзвіниця із зеленим куполом на тлі хмар',
+    },
+];
+
+// Зберігає масив робіт у localStorage як JSON-рядок
+function saveToLocalStorage(items) {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    } catch (error) {
+        console.error('Не вдалося зберегти в localStorage:', error);
+    }
+}
+
+// Читає роботи з localStorage; якщо даних немає або вони пошкоджені,
+// повертає порожній масив
+function loadFromLocalStorage() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+    } catch (error) {
+        console.error('Пошкоджені дані в localStorage:', error);
+        return [];
+    }
+}
+
+// Роботи для першого показу: збережені в localStorage або початкові
+function loadInitialWorks() {
+    const saved = loadFromLocalStorage();
+    if (saved.length > 0) {
+        return saved;
+    }
+    return DEFAULT_WORKS.map(work => ({ ...work }));
+}
+
 // Виводить у консоль роботи заданої категорії і повертає їх кількість
 function printWorksByCategory(list, category) {
     console.log(`Роботи категорії «${category}»:`);
@@ -59,6 +143,7 @@ const PortfolioItem = {
         description: String,
         recent: Boolean,
     },
+    emits: ['delete'],
     data() {
         return { expanded: false };
     },
@@ -75,11 +160,17 @@ const PortfolioItem = {
             <div class="card-caption">
                 <h3>{{ title }}</h3>
                 <p class="card-year">{{ year }}</p>
-                <button type="button" class="card-toggle"
-                        :aria-expanded="expanded"
-                        @click="toggleDescription">
-                    {{ expanded ? 'Згорнути опис' : 'Показати опис' }}
-                </button>
+                <div class="card-actions">
+                    <button type="button" class="card-toggle"
+                            :aria-expanded="expanded"
+                            @click="toggleDescription">
+                        {{ expanded ? 'Згорнути опис' : 'Показати опис' }}
+                    </button>
+                    <button type="button" class="card-delete"
+                            @click="$emit('delete')">
+                        Видалити
+                    </button>
+                </div>
                 <p v-if="expanded" class="card-description">
                     {{ description || 'Опис ще не додано' }}.
                     Категорія: {{ category }}.
@@ -92,58 +183,17 @@ const worksApp = Vue.createApp({
     components: { PortfolioItem },
     data() {
         return {
-            works: [
-                {
-                    id: 1,
-                    title: 'Львівська вулиця',
-                    year: 2025,
-                    category: 'вулична',
-                    image: 'assets/img/street.png',
-                    description: 'Вулиця старого Львова з жовтим трамваєм',
-                },
-                {
-                    id: 2,
-                    title: 'Провулок',
-                    year: 2024,
-                    category: 'вулична',
-                    image: 'assets/img/clock.png',
-                    description: 'Вузький провулок з годинником і аркою',
-                },
-                {
-                    id: 3,
-                    title: 'Будинок',
-                    year: 2023,
-                    category: 'архітектура',
-                    image: 'assets/img/house.png',
-                    description: 'Фасад будинку з ліпниною та балконом',
-                },
-                {
-                    id: 4,
-                    title: 'Цвинтар',
-                    year: 2022,
-                    category: 'архітектура',
-                    image: 'assets/img/cemetry.png',
-                    description: 'Надгробок зі скульптурою серед дерев',
-                },
-                {
-                    id: 5,
-                    title: 'Магія чисел',
-                    year: 2021,
-                    category: 'вулична',
-                    image: 'assets/img/numbers.png',
-                    description: 'Вхід до бару з цифрами 69 на вивісці',
-                },
-                {
-                    id: 6,
-                    title: 'Дзвіниця',
-                    year: 2024,
-                    category: 'архітектура',
-                    image: 'assets/img/cathedral.png',
-                    description: 'Дзвіниця із зеленим куполом на тлі хмар',
-                },
-            ],
+            works: loadInitialWorks(),
+            loaded: true,
+            storageError: '',
             selectedCategory: 'all',
-            newWork: { title: '', year: null, category: 'вулична' },
+            newWork: {
+                title: '',
+                year: null,
+                category: 'вулична',
+                imageUrl: '',
+                description: '',
+            },
             yearError: '',
         };
     },
@@ -156,6 +206,9 @@ const worksApp = Vue.createApp({
                 work => work.category === this.selectedCategory);
         },
         countText() {
+            if (!this.loaded) {
+                return 'Завантаження робіт…';
+            }
             const total = this.works.length;
             if (this.selectedCategory === 'all') {
                 return `Робіт у галереї: ${total}`;
@@ -178,22 +231,39 @@ const worksApp = Vue.createApp({
         isNew(year) {
             return isRecent(year);
         },
-        addWork(event) {
+        readForm(event) {
             const work = {
                 id: Date.now(),
                 title: this.newWork.title.trim(),
                 year: this.newWork.year,
                 category: this.newWork.category,
-                image: '',
+                imageUrl: this.newWork.imageUrl.trim(),
+                description: this.newWork.description.trim(),
+            };
+            event.target.reset();
+            this.newWork = {
+                title: '',
+                year: null,
+                category: 'вулична',
+                imageUrl: '',
                 description: '',
             };
+            return work;
+        },
+        addWork(event) {
+            const work = this.readForm(event);
             this.works.push(work);
-            event.target.reset();
-            this.newWork = { title: '', year: null, category: 'вулична' };
+            saveToLocalStorage(this.works);
             console.log(`Додано роботу: ${work.title} (${work.year})`);
+        },
+        removeWork(id) {
+            this.works = this.works.filter(work => work.id !== id);
+            saveToLocalStorage(this.works);
+            console.log(`Видалено роботу з id ${id}`);
         },
     },
     mounted() {
+        saveToLocalStorage(this.works);
         printWorksByCategory(this.works, 'вулична');
         printWorksByCategory(this.works, 'архітектура');
         markOldWorks(this.works);

@@ -225,7 +225,8 @@ aside ul li:last-child {
 }
 
 select,
-input {
+input,
+textarea {
     font: inherit;
     color: var(--color-text);
     background-color: var(--color-surface);
@@ -236,6 +237,7 @@ input {
 
 select:focus,
 input:focus,
+textarea:focus,
 .work-form button:focus,
 .api-toolbar button:focus {
     outline: 2px solid var(--color-text);
@@ -333,8 +335,9 @@ input:focus,
     display: none;
 }
 
-.card-toggle {
-    margin-top: 6px;
+.card-toggle,
+.card-delete {
+    margin: 0;
     padding: 0;
     font: inherit;
     font-size: 0.8125rem;
@@ -346,9 +349,35 @@ input:focus,
     cursor: pointer;
 }
 
-.card-toggle:focus-visible {
+.card-toggle:focus-visible,
+.card-delete:focus-visible {
     outline: 2px solid var(--color-text);
     outline-offset: 2px;
+}
+
+.card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin-top: 6px;
+}
+
+.card-delete {
+    color: var(--color-muted);
+}
+
+.card-delete:hover {
+    color: var(--color-error);
+}
+
+textarea {
+    resize: vertical;
+}
+
+.storage-error {
+    margin: -16px 0 24px;
+    font-size: 0.875rem;
+    color: var(--color-error);
 }
 
 .card-description {

@@ -52,6 +52,9 @@
             </select>
         </div>
         <p id="projects-count">{{ countText }}</p>
+        <p class="storage-error" v-if="storageError" role="alert">
+            {{ storageError }}
+        </p>
         <div class="works-grid" id="gallery">
             <portfolio-item
                     v-for="work in visibleWorks"
@@ -59,9 +62,10 @@
                     :title="work.title"
                     :year="work.year"
                     :category="work.category"
-                    :thumbnail-url="work.image"
+                    :thumbnail-url="work.imageUrl"
                     :description="work.description"
                     :recent="isNew(work.year)"
+                    @delete="removeWork(work.id)"
             ></portfolio-item>
         </div>
 
@@ -87,6 +91,16 @@
                     <option value="архітектура">Архітектура</option>
                     <option value="портрет">Портрет</option>
                 </select>
+            </div>
+            <div class="form-field">
+                <label for="work-image">Посилання на фото (необов’язково)</label>
+                <input type="url" id="work-image" name="imageUrl"
+                       placeholder="https://…" v-model="newWork.imageUrl">
+            </div>
+            <div class="form-field">
+                <label for="work-description">Опис (необов’язково)</label>
+                <textarea id="work-description" name="description" rows="3"
+                          v-model="newWork.description"></textarea>
             </div>
             <button type="submit">Додати</button>
         </form>
