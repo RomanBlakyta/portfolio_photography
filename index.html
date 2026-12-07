@@ -57,8 +57,9 @@
         </p>
         <div class="works-grid" id="gallery">
             <portfolio-item
-                    v-for="work in visibleWorks"
+                    v-for="(work, index) in visibleWorks"
                     :key="work.id"
+                    :style="{ '--order': cardOrder(work, index) }"
                     :title="work.title"
                     :year="work.year"
                     :category="work.category"

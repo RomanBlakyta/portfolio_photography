@@ -226,8 +226,15 @@ const PortfolioItem = {
         recent: Boolean,
     },
     emits: ['delete'],
+    // Поки фото вантажиться (imageReady = false), картка має клас loading,
+    // і CSS тримає її анімацію появи на паузі
     data() {
-        return { expanded: false };
+        return { expanded: false, imageReady: false };
+    },
+    computed: {
+        loading() {
+            return Boolean(this.thumbnailUrl) && !this.imageReady;
+        },
     },
     methods: {
         toggleDescription() {
@@ -235,9 +242,12 @@ const PortfolioItem = {
         },
     },
     template: `
-        <article class="card" :class="{ recent, expanded }"
+        <article class="card" :class="{ recent, expanded, loading }"
                  :data-category="category">
-            <img v-if="thumbnailUrl" :src="thumbnailUrl" :alt="description">
+            <div v-if="thumbnailUrl" class="card-media">
+                <img :src="thumbnailUrl" :alt="description"
+                     @load="imageReady = true" @error="imageReady = true">
+            </div>
             <div v-else class="card-no-photo">Фото ще не додано</div>
             <div class="card-caption">
                 <h3>{{ title }}</h3>
@@ -278,6 +288,7 @@ const worksApp = Vue.createApp({
                 description: '',
             },
             yearError: '',
+            lastAddedId: null,
         };
     },
     computed: {
@@ -311,6 +322,11 @@ const worksApp = Vue.createApp({
         },
     },
     methods: {
+        // Номер картки для затримки анімації: картки з'являються «хвилею»,
+        // а щойно додана робота – одразу, без очікування своєї черги
+        cardOrder(work, index) {
+            return work.id === this.lastAddedId ? 0 : index;
+        },
         isNew(year) {
             return isRecent(year);
         },
@@ -338,6 +354,7 @@ const worksApp = Vue.createApp({
         },
         async addWork(event) {
             const work = this.readForm(event);
+            this.lastAddedId = work.id;
             if (this.dbReady) {
                 await addItem(work);
                 await this.reloadWorks();
@@ -385,13 +402,21 @@ worksApp.mount('#works');
 // залишено тільки для секції «Натхнення» з фото з API (практикум 9)
 function renderGallery(list, container) {
     container.innerHTML = '';
-    list.forEach(photo => {
+    list.forEach((photo, index) => {
         const card = document.createElement('article');
-        card.classList.add('card');
+        card.classList.add('card', 'loading');
+        card.style.setProperty('--order', index);
 
+        // Анімація появи стартує, коли фото завантажилось або не змогло
+        const media = document.createElement('div');
+        media.classList.add('card-media');
         const img = document.createElement('img');
+        const show = () => card.classList.remove('loading');
+        img.addEventListener('load', show);
+        img.addEventListener('error', show);
         img.src = photo.image;
         img.alt = photo.description;
+        media.append(img);
 
         const caption = document.createElement('div');
         caption.classList.add('card-caption');
@@ -404,7 +429,7 @@ function renderGallery(list, container) {
         meta.textContent = `Фото №${photo.id}`;
 
         caption.append(title, meta);
-        card.append(img, caption);
+        card.append(media, caption);
         container.append(card);
     });
 }
