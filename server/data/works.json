@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "title": "Ранковий трамвай",
+    "imageUrl": "assets/img/street.png",
+    "category": "вулична"
+  },
+  {
+    "id": 2,
+    "title": "Годинник у провулку",
+    "imageUrl": "assets/img/clock.png",
+    "category": "вулична"
+  },
+  {
+    "id": 3,
+    "title": "Ліпнина на фасаді",
+    "imageUrl": "assets/img/house.png",
+    "category": "архітектура"
+  },
+  {
+    "id": 4,
+    "title": "Тиша старого цвинтаря",
+    "imageUrl": "assets/img/cemetry.png",
+    "category": "архітектура"
+  },
+  {
+    "id": 5,
+    "title": "Неонові номери",
+    "imageUrl": "assets/img/numbers.png",
+    "category": "вулична"
+  },
+  {
+    "id": 6,
+    "title": "Вежа на тлі неба",
+    "imageUrl": "assets/img/cathedral.png",
+    "category": "архітектура"
+  },
+  {
+    "id": 7,
+    "title": "Автопортрет біля штатива",
+    "imageUrl": "assets/img/photo.webp",
+    "category": "портрет"
+  }
+]

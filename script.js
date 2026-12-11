@@ -3,9 +3,9 @@
 // звичайним HTML, тож розмітку карток легко перенести у Vue.
 console.log('script.js підключено');
 
-const API_URL = 'https://jsonplaceholder.typicode.com/photos';
-const DEFAULT_ALBUM_ID = 1;
-const PHOTOS_LIMIT = 12;
+// Власний сервер (практикум 14): сторінку й API віддає один Node-сервер,
+// тому достатньо відносної адреси без домену й порту
+const API_URL = '/api/works';
 
 const CURRENT_YEAR = 2026;
 
@@ -449,7 +449,7 @@ function renderGallery(list, container) {
     });
 }
 
-const albumInput = document.querySelector('#album-id');
+const workInput = document.querySelector('#work-id');
 const reloadButton = document.querySelector('#reload-btn');
 const apiStatus = document.querySelector('#api-status');
 const apiGallery = document.querySelector('#api-gallery');
@@ -459,44 +459,43 @@ function showStatus(text, isError = false) {
     apiStatus.classList.toggle('error', isError);
 }
 
-// Завантажує фото альбому з JSONPlaceholder
-// (https://jsonplaceholder.typicode.com/photos?albumId=1) і виводить
-// перші PHOTOS_LIMIT фото в секцію «Натхнення» через renderGallery
+// Завантажує роботи з власного сервера: без номера – весь список
+// (GET /api/works), з номером – одну роботу (GET /api/works/:id),
+// і виводить їх у секцію «Натхнення» через renderGallery
 async function loadData() {
-    const albumId = Number(albumInput.value) || DEFAULT_ALBUM_ID;
+    const workId = Number(workInput.value);
+    const url = workId ? `${API_URL}/${workId}` : API_URL;
     showStatus('Завантаження…');
     reloadButton.disabled = true;
 
     try {
-        const response = await fetch(`${API_URL}?albumId=${albumId}`);
+        const response = await fetch(url);
         if (response.status === 404) {
-            throw new Error('Альбом не знайдено');
+            throw new Error(`Роботу №${workId} не знайдено`);
         }
         if (!response.ok) {
             throw new Error('Сервер тимчасово недоступний');
         }
 
-        const photos = await response.json();
-        console.log(photos);
-        if (photos.length === 0) {
-            throw new Error('Альбом не знайдено');
-        }
+        const data = await response.json();
+        console.log(data);
+        const works = Array.isArray(data) ? data : [data];
 
-        const items = photos.slice(0, PHOTOS_LIMIT).map(photo => ({
-            id: photo.id,
-            title: photo.title,
-            image: photo.thumbnailUrl,
-            description: photo.title,
+        const items = works.map(work => ({
+            id: work.id,
+            title: work.title,
+            image: work.imageUrl,
+            description: work.title,
         }));
         renderGallery(items, apiGallery);
-        const total = photos.length;
-        showStatus(`Альбом №${albumId}: ${items.length} з ${total} фото`);
+        showStatus(workId ? `Робота №${workId}`
+            : `Робіт на сервері: ${items.length}`);
     } catch (error) {
         console.error(error);
         apiGallery.innerHTML = '';
         if (error instanceof TypeError) {
-            showStatus('Не вдалося завантажити фото. Перевірте ' +
-                'з’єднання і натисніть «Оновити».', true);
+            showStatus('Не вдалося зв’язатися із сервером. Перевірте, ' +
+                'чи він запущений, і натисніть «Показати».', true);
         } else {
             showStatus(error.message, true);
         }
