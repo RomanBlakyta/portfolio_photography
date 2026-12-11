@@ -99,7 +99,11 @@
                 <div class="form-field">
                     <label for="work-image">Посилання на фото (необов’язково)</label>
                     <input type="url" id="work-image" name="imageUrl"
-                           placeholder="https://…" v-model="newWork.imageUrl">
+                           placeholder="https://…" v-model="newWork.imageUrl"
+                           ref="imageInput">
+                    <p class="form-error" id="image-error" aria-live="polite">
+                        {{ imageError }}
+                    </p>
                 </div>
                 <div class="form-field">
                     <label for="work-description">Опис (необов’язково)</label>

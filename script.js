@@ -216,6 +216,24 @@ function printRecentCheck(list) {
     }
 }
 
+// Практикум 15: фото роботи може бути лише http(s)-посиланням на файл
+// зображення. Схеми на кшталт javascript: чи data: і посилання не на
+// картинку відкидаються і у формі, і під час показу збережених робіт
+const IMAGE_EXTENSIONS = /\.(png|jpe?g|webp|gif|avif)$/i;
+
+function isSafeImageUrl(value) {
+    if (!value) {
+        return true;
+    }
+    try {
+        const url = new URL(value, location.href);
+        return ['http:', 'https:'].includes(url.protocol)
+            && IMAGE_EXTENSIONS.test(url.pathname);
+    } catch {
+        return false;
+    }
+}
+
 const PortfolioItem = {
     props: {
         title: String,
@@ -234,8 +252,12 @@ const PortfolioItem = {
         return { expanded: this.detailed, imageReady: false };
     },
     computed: {
+        safeImageUrl() {
+            const url = this.thumbnailUrl;
+            return isSafeImageUrl(url) ? url : '';
+        },
         loading() {
-            return Boolean(this.thumbnailUrl) && !this.imageReady;
+            return Boolean(this.safeImageUrl) && !this.imageReady;
         },
     },
     methods: {
@@ -246,8 +268,8 @@ const PortfolioItem = {
     template: `
         <article class="card" :class="{ recent, expanded, loading }"
                  :data-category="category">
-            <div v-if="thumbnailUrl" class="card-media">
-                <img :src="thumbnailUrl" :alt="description"
+            <div v-if="safeImageUrl" class="card-media">
+                <img :src="safeImageUrl" :alt="description"
                      @load="imageReady = true" @error="imageReady = true">
             </div>
             <div v-else class="card-no-photo">Фото ще не додано</div>
@@ -291,6 +313,7 @@ const worksApp = Vue.createApp({
                 description: '',
             },
             yearError: '',
+            imageError: '',
             lastAddedId: null,
             page: 'list',
             detailId: null,
@@ -328,6 +351,11 @@ const worksApp = Vue.createApp({
                 this.yearError = '';
             }
             this.$refs.yearInput.setCustomValidity(this.yearError);
+        },
+        'newWork.imageUrl'(value) {
+            this.imageError = isSafeImageUrl(value.trim()) ? ''
+                : 'Потрібне http(s)-посилання на фото (.jpg, .png, .webp…)';
+            this.$refs.imageInput.setCustomValidity(this.imageError);
         },
     },
     methods: {

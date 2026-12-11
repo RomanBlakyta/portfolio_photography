@@ -9,6 +9,17 @@ const PORT = 3000;
 const ROOT = path.join(__dirname, '..');
 const works = require('./data/works.json');
 
+// Практикум 15: віддаємо лише файли сайту. Службові теки (.git, .idea)
+// і код самого сервера (server/) через браузер недоступні
+const PUBLIC_FILES = ['index.html', 'script.js'];
+const PUBLIC_DIRS = ['css', 'assets'];
+
+function isPublic(relativePath) {
+    const [firstPart] = relativePath.split(path.sep);
+    return PUBLIC_FILES.includes(relativePath)
+        || PUBLIC_DIRS.includes(firstPart);
+}
+
 const MIME_TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
@@ -24,6 +35,7 @@ const MIME_TYPES = {
 function sendJson(res, status, data) {
     res.writeHead(status, {
         'Content-Type': 'application/json; charset=utf-8',
+        'X-Content-Type-Options': 'nosniff',
     });
     res.end(JSON.stringify(data));
 }
@@ -54,9 +66,11 @@ function handleApi(pathname, res) {
 function serveStatic(pathname, res) {
     const fileName = pathname === '/' ? 'index.html' : pathname;
     const filePath = path.join(ROOT, fileName);
-    // Не випускаємо запит за межі теки сайту (захист від «../»)
-    if (!filePath.startsWith(ROOT + path.sep)) {
-        sendJson(res, 403, { error: 'Доступ заборонено' });
+    // Не випускаємо запит за межі теки сайту (захист від «../») і не
+    // віддаємо нічого, крім публічних файлів
+    const relativePath = path.relative(ROOT, filePath);
+    if (relativePath.startsWith('..') || !isPublic(relativePath)) {
+        sendJson(res, 404, { error: 'Файл не знайдено' });
         return;
     }
     fs.readFile(filePath, (error, content) => {
@@ -66,7 +80,10 @@ function serveStatic(pathname, res) {
         }
         const ext = path.extname(filePath).toLowerCase();
         const type = MIME_TYPES[ext] || 'application/octet-stream';
-        res.writeHead(200, { 'Content-Type': type });
+        res.writeHead(200, {
+            'Content-Type': type,
+            'X-Content-Type-Options': 'nosniff',
+        });
         res.end(content);
     });
 }
