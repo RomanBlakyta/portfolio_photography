@@ -435,6 +435,61 @@ textarea {
     }
 }
 
+/* Сторінки SPA: розділи головної видно лише на маршруті «/» */
+body:not([data-page="home"]) #aboutMe,
+body:not([data-page="home"]) #skills,
+body:not([data-page="home"]) #inspiration {
+    display: none;
+}
+
+/* Посилання з назви розтягнуто на всю картку: клік по фото теж
+   відкриває сторінку роботи, а кнопки лишаються над ним */
+.card {
+    position: relative;
+}
+.card-caption h3 a {
+    color: inherit;
+}
+.card-caption h3 a::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+}
+.card-actions {
+    position: relative;
+    z-index: 1;
+}
+
+.work-detail {
+    max-width: 760px;
+    margin: 0 auto;
+}
+.work-detail .card-media {
+    width: fit-content;
+}
+.work-detail .card-media img {
+    width: auto;
+    max-height: 75vh;
+}
+.work-detail .card-caption h3 {
+    font-family: var(--font-heading);
+    font-size: 1.75rem;
+    color: var(--color-text);
+}
+
+.detail-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin-top: 24px;
+    font-size: 0.875rem;
+}
+
+.not-found {
+    padding: 48px 0;
+    text-align: center;
+}
+
 footer {
     background-color: var(--color-surface-alt);
     border-top: 1px solid var(--color-border);

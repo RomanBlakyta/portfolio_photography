@@ -224,12 +224,14 @@ const PortfolioItem = {
         thumbnailUrl: String,
         description: String,
         recent: Boolean,
+        link: String,
+        detailed: Boolean,
     },
     emits: ['delete'],
     // Поки фото вантажиться (imageReady = false), картка має клас loading,
     // і CSS тримає її анімацію появи на паузі
     data() {
-        return { expanded: false, imageReady: false };
+        return { expanded: this.detailed, imageReady: false };
     },
     computed: {
         loading() {
@@ -250,7 +252,8 @@ const PortfolioItem = {
             </div>
             <div v-else class="card-no-photo">Фото ще не додано</div>
             <div class="card-caption">
-                <h3>{{ title }}</h3>
+                <h3 v-if="link"><a :href="link" data-link>{{ title }}</a></h3>
+                <h3 v-else>{{ title }}</h3>
                 <p class="card-year">{{ year }}</p>
                 <div class="card-actions">
                     <button type="button" class="card-toggle"
@@ -289,6 +292,8 @@ const worksApp = Vue.createApp({
             },
             yearError: '',
             lastAddedId: null,
+            page: 'list',
+            detailId: null,
         };
     },
     computed: {
@@ -309,6 +314,10 @@ const worksApp = Vue.createApp({
             }
             return `Показано ${this.visibleWorks.length} з ${total} робіт`;
         },
+        currentWork() {
+            return this.works.find(
+                work => String(work.id) === this.detailId) || null;
+        },
     },
     watch: {
         'newWork.year'(year) {
@@ -326,6 +335,9 @@ const worksApp = Vue.createApp({
         // а щойно додана робота – одразу, без очікування своєї черги
         cardOrder(work, index) {
             return work.id === this.lastAddedId ? 0 : index;
+        },
+        goToCategory(category) {
+            navigate(category === 'all' ? '/' : `/category/${category}`);
         },
         isNew(year) {
             return isRecent(year);
@@ -373,6 +385,9 @@ const worksApp = Vue.createApp({
                 saveToLocalStorage(this.works);
             }
             console.log(`Видалено роботу з id ${id}`);
+            if (this.page === 'detail') {
+                navigate('/');
+            }
         },
     },
     async mounted() {
@@ -395,7 +410,7 @@ const worksApp = Vue.createApp({
     },
 });
 
-worksApp.mount('#works');
+const app = worksApp.mount('#works');
 
 // Ручний рендер карток через DOM API (практикум 7). Галерею робіт
 // (#gallery) тепер рендерить Vue-компонент PortfolioItem, тому функцію
@@ -493,3 +508,93 @@ async function loadData() {
 reloadButton.addEventListener('click', loadData);
 
 loadData();
+
+
+// Таблиця маршрутів SPA (hash-роутинг): шлях після # в адресі →
+// view-функція сторінки. :id і :category – параметри, які matchRoute
+// витягує з поточного шляху й передає у view
+const routes = [
+    { path: '/', view: renderHome },
+    { path: '/works/:id', view: renderWorkDetail },
+    { path: '/category/:category', view: renderCategory },
+];
+
+function matchRoute(path) {
+    const pathParts = path.split('/').filter(Boolean);
+    for (const route of routes) {
+        const routeParts = route.path.split('/').filter(Boolean);
+        if (routeParts.length !== pathParts.length) continue;
+        const params = {};
+        const isMatch = routeParts.every((part, i) => {
+            if (part.startsWith(':')) {
+                params[part.slice(1)] = pathParts[i];
+                return true;
+            }
+            return part === pathParts[i];
+        });
+        if (isMatch) return { view: route.view, params };
+    }
+    return null;
+}
+
+// Розділи «Про мене», «Навички» й «Натхнення» показуються лише на
+// головній: CSS ховає їх за атрибутом data-page на body
+function showPage(name) {
+    document.body.dataset.page = name;
+}
+
+function renderHome() {
+    showPage('home');
+    app.page = 'list';
+    app.selectedCategory = 'all';
+}
+
+function renderCategory(params) {
+    showPage('category');
+    app.page = 'list';
+    app.selectedCategory = params.category;
+}
+
+function renderWorkDetail(params) {
+    showPage('detail');
+    app.page = 'detail';
+    app.detailId = params.id;
+}
+
+function renderNotFound() {
+    showPage('notfound');
+    app.page = 'notfound';
+}
+
+function navigate(path) {
+    location.hash = path;
+}
+
+function router(event) {
+    const hash = decodeURIComponent(location.hash.slice(1));
+    // Якорі меню (#aboutMe, #contacts…) – не маршрути, а розділи головної
+    if (hash && !hash.startsWith('/')) {
+        renderHome();
+        document.getElementById(hash)?.scrollIntoView();
+        return;
+    }
+    const match = matchRoute(hash || '/');
+    if (match) {
+        match.view(match.params);
+    } else {
+        renderNotFound();
+    }
+    if (event) {
+        document.getElementById('works').scrollIntoView();
+    }
+}
+
+window.addEventListener('hashchange', router);
+window.addEventListener('DOMContentLoaded', () => router());
+
+document.addEventListener('click', event => {
+    const link = event.target.closest('a[data-link]');
+    if (!link) return;
+    event.preventDefault();
+    navigate(link.getAttribute('href').slice(1));
+});
