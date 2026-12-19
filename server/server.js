@@ -20,6 +20,34 @@ function isPublic(relativePath) {
         || PUBLIC_DIRS.includes(firstPart);
 }
 
+// Заголовки безпеки для всіх відповідей (додаткове завдання). CSP
+// дозволяє скрипти лише з сайту та unpkg (Vue з SRI), стилі й шрифти
+// Google Fonts, фото з сайту та https-адрес і забороняє вбудовувати
+// сторінку у фрейми інших сайтів (frame-ancestors 'none')
+const CONTENT_SECURITY_POLICY = [
+    "default-src 'self'",
+    "script-src 'self' https://unpkg.com",
+    "style-src 'self' https://fonts.googleapis.com",
+    'font-src https://fonts.gstatic.com',
+    "img-src 'self' https:",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+].join('; ');
+
+const SECURITY_HEADERS = {
+    'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+};
+
+// Лише для перевірки клієнта: DEMO_DELAY затримує відповіді API (у мс),
+// DEMO_STATUS змушує API відповідати вказаним кодом помилки
+const DEMO_DELAY = Number(process.env.DEMO_DELAY) || 0;
+const DEMO_STATUS = Number(process.env.DEMO_STATUS) || 0;
+
 const MIME_TYPES = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css; charset=utf-8',
@@ -34,8 +62,8 @@ const MIME_TYPES = {
 
 function sendJson(res, status, data) {
     res.writeHead(status, {
+        ...SECURITY_HEADERS,
         'Content-Type': 'application/json; charset=utf-8',
-        'X-Content-Type-Options': 'nosniff',
     });
     res.end(JSON.stringify(data));
 }
@@ -43,6 +71,10 @@ function sendJson(res, status, data) {
 // Ендпоінти API: GET /api/works – усі роботи,
 // GET /api/works/:id – одна робота або 404 з JSON-повідомленням
 function handleApi(pathname, res) {
+    if (DEMO_STATUS) {
+        sendJson(res, DEMO_STATUS, { error: 'Штучна помилка сервера' });
+        return;
+    }
     if (pathname === '/api/works') {
         sendJson(res, 200, works);
         return;
@@ -80,22 +112,19 @@ function serveStatic(pathname, res) {
         }
         const ext = path.extname(filePath).toLowerCase();
         const type = MIME_TYPES[ext] || 'application/octet-stream';
-        res.writeHead(200, {
-            'Content-Type': type,
-            'X-Content-Type-Options': 'nosniff',
-        });
+        res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': type });
         res.end(content);
     });
 }
 
 const server = http.createServer((req, res) => {
     const { pathname } = new URL(req.url, `http://${req.headers.host}`);
-    if (req.method !== 'GET') {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
         sendJson(res, 405, { error: 'Сервер приймає лише GET-запити' });
         return;
     }
     if (pathname.startsWith('/api/')) {
-        handleApi(pathname, res);
+        setTimeout(() => handleApi(pathname, res), DEMO_DELAY);
     } else {
         serveStatic(pathname, res);
     }
@@ -103,4 +132,8 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, () => {
     console.log(`Сервер запущено на http://localhost:${PORT}`);
+    if (DEMO_DELAY || DEMO_STATUS) {
+        console.log(`Режим перевірки: затримка ${DEMO_DELAY} мс, ` +
+            `код відповіді API ${DEMO_STATUS || 'звичайний'}`);
+    }
 });

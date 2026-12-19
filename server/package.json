@@ -4,7 +4,8 @@
   "description": "Локальний сервер портфоліо фотографа (практикум 14)",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node check-headers.js"
   },
   "keywords": [],
   "author": "",

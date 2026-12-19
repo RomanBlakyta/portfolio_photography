@@ -1,6 +1,8 @@
 // Фреймворк: Vue 3 (практикум 10). Обрано Vue, бо він підключається
-// одним тегом script без Babel, а шаблон компонента пишеться майже
-// звичайним HTML, тож розмітку карток легко перенести у Vue.
+// одним тегом script без Babel. Додаткове завдання: шаблони замінено
+// на render-функції h(), тому достатньо runtime-збірки Vue без
+// компілятора шаблонів – вона не створює код із рядків під час роботи
+// і працює під Content-Security-Policy без 'unsafe-eval'.
 console.log('script.js підключено');
 
 // Власний сервер (практикум 14): сторінку й API віддає один Node-сервер,
@@ -227,12 +229,23 @@ function isSafeImageUrl(value) {
     }
     try {
         const url = new URL(value, location.href);
-        return ['http:', 'https:'].includes(url.protocol)
-            && IMAGE_EXTENSIONS.test(url.pathname);
+        // http дозволено лише для фото з самого сайту: CSP (img-src)
+        // пропускає сторонні зображення тільки через https
+        const allowed = url.protocol === 'https:'
+            || url.origin === location.origin;
+        return allowed && IMAGE_EXTENSIONS.test(url.pathname);
     } catch {
         return false;
     }
 }
+
+const { h } = Vue;
+
+const CATEGORIES = [
+    { value: 'вулична', label: 'Вулична' },
+    { value: 'архітектура', label: 'Архітектура' },
+    { value: 'портрет', label: 'Портрет' },
+];
 
 const PortfolioItem = {
     props: {
@@ -265,39 +278,59 @@ const PortfolioItem = {
             this.expanded = !this.expanded;
         },
     },
-    template: `
-        <article class="card" :class="{ recent, expanded, loading }"
-                 :data-category="category">
-            <div v-if="safeImageUrl" class="card-media">
-                <img :src="safeImageUrl" :alt="description"
-                     @load="imageReady = true" @error="imageReady = true">
-            </div>
-            <div v-else class="card-no-photo">Фото ще не додано</div>
-            <div class="card-caption">
-                <h3 v-if="link"><a :href="link" data-link>{{ title }}</a></h3>
-                <h3 v-else>{{ title }}</h3>
-                <p class="card-year">{{ year }}</p>
-                <div class="card-actions">
-                    <button type="button" class="card-toggle"
-                            :aria-expanded="expanded"
-                            @click="toggleDescription">
-                        {{ expanded ? 'Згорнути опис' : 'Показати опис' }}
-                    </button>
-                    <button type="button" class="card-delete"
-                            @click="$emit('delete')">
-                        Видалити
-                    </button>
-                </div>
-                <p v-if="expanded" class="card-description">
-                    {{ description || 'Опис ще не додано' }}.
-                    Категорія: {{ category }}.
-                </p>
-            </div>
-        </article>`,
+    render() {
+        const media = this.safeImageUrl
+            ? h('div', { class: 'card-media' }, [
+                h('img', {
+                    src: this.safeImageUrl,
+                    alt: this.description,
+                    onLoad: () => { this.imageReady = true; },
+                    onError: () => { this.imageReady = true; },
+                }),
+            ])
+            : h('div', { class: 'card-no-photo' }, 'Фото ще не додано');
+        const title = this.link
+            ? h('h3', [
+                h('a', { href: this.link, 'data-link': '' }, this.title),
+            ])
+            : h('h3', this.title);
+        const description = `${this.description || 'Опис ще не додано'}.`
+            + ` Категорія: ${this.category}.`;
+
+        return h('article', {
+            class: ['card', {
+                recent: this.recent,
+                expanded: this.expanded,
+                loading: this.loading,
+            }],
+            'data-category': this.category,
+        }, [
+            media,
+            h('div', { class: 'card-caption' }, [
+                title,
+                h('p', { class: 'card-year' }, String(this.year)),
+                h('div', { class: 'card-actions' }, [
+                    h('button', {
+                        type: 'button',
+                        class: 'card-toggle',
+                        'aria-expanded': this.expanded,
+                        onClick: this.toggleDescription,
+                    }, this.expanded ? 'Згорнути опис' : 'Показати опис'),
+                    h('button', {
+                        type: 'button',
+                        class: 'card-delete',
+                        onClick: () => this.$emit('delete'),
+                    }, 'Видалити'),
+                ]),
+                this.expanded
+                    ? h('p', { class: 'card-description' }, description)
+                    : null,
+            ]),
+        ]);
+    },
 };
 
 const worksApp = Vue.createApp({
-    components: { PortfolioItem },
     data() {
         return {
             works: [],
@@ -354,7 +387,7 @@ const worksApp = Vue.createApp({
         },
         'newWork.imageUrl'(value) {
             this.imageError = isSafeImageUrl(value.trim()) ? ''
-                : 'Потрібне http(s)-посилання на фото (.jpg, .png, .webp…)';
+                : 'Потрібне https-посилання на фото (.jpg, .png, .webp…)';
             this.$refs.imageInput.setCustomValidity(this.imageError);
         },
     },
@@ -388,6 +421,150 @@ const worksApp = Vue.createApp({
                 description: '',
             };
             return work;
+        },
+        workCard(work, extraProps) {
+            return h(PortfolioItem, {
+                key: work.id,
+                title: work.title,
+                year: work.year,
+                category: work.category,
+                thumbnailUrl: work.imageUrl,
+                description: work.description,
+                recent: this.isNew(work.year),
+                onDelete: () => this.removeWork(work.id),
+                ...extraProps,
+            });
+        },
+        categoryOptions() {
+            return CATEGORIES.map(category => h('option',
+                { value: category.value }, category.label));
+        },
+        renderList() {
+            const cards = this.visibleWorks.map((work, index) =>
+                this.workCard(work, {
+                    style: { '--order': this.cardOrder(work, index) },
+                    link: '#/works/' + work.id,
+                }));
+            return [
+                h('h2', 'Роботи'),
+                h('div', { class: 'works-toolbar' }, [
+                    h('label', { for: 'category-filter' }, 'Категорія'),
+                    h('select', {
+                        id: 'category-filter',
+                        value: this.selectedCategory,
+                        onChange: event => {
+                            this.goToCategory(event.target.value);
+                        },
+                    }, [
+                        h('option', { value: 'all' }, 'Усі роботи'),
+                        ...this.categoryOptions(),
+                    ]),
+                ]),
+                h('p', { id: 'projects-count' }, this.countText),
+                this.storageError
+                    ? h('p', { class: 'storage-error', role: 'alert' },
+                        this.storageError)
+                    : null,
+                h('div', { class: 'works-grid', id: 'gallery' }, cards),
+                this.renderForm(),
+            ];
+        },
+        renderForm() {
+            const work = this.newWork;
+            const field = children =>
+                h('div', { class: 'form-field' }, children);
+            const error = (id, text) => h('p',
+                { class: 'form-error', id, 'aria-live': 'polite' }, text);
+
+            return h('form', {
+                id: 'work-form',
+                class: 'work-form',
+                onSubmit: event => {
+                    event.preventDefault();
+                    this.addWork(event);
+                },
+            }, [
+                h('h3', 'Додати роботу'),
+                field([
+                    h('label', { for: 'work-title' }, 'Назва роботи'),
+                    h('input', {
+                        type: 'text', id: 'work-title', name: 'title',
+                        required: true,
+                        value: work.title,
+                        onInput: event => {
+                            work.title = event.target.value;
+                        },
+                    }),
+                ]),
+                field([
+                    h('label', { for: 'work-year' }, 'Рік зйомки'),
+                    h('input', {
+                        type: 'number', id: 'work-year', name: 'year',
+                        required: true, min: 2000, ref: 'yearInput',
+                        value: work.year,
+                        onInput: event => {
+                            const year = event.target.valueAsNumber;
+                            work.year = Number.isNaN(year) ? null : year;
+                        },
+                    }),
+                    error('year-error', this.yearError),
+                ]),
+                field([
+                    h('label', { for: 'work-category' }, 'Категорія'),
+                    h('select', {
+                        id: 'work-category', name: 'category',
+                        value: work.category,
+                        onChange: event => {
+                            work.category = event.target.value;
+                        },
+                    }, this.categoryOptions()),
+                ]),
+                field([
+                    h('label', { for: 'work-image' },
+                        'Посилання на фото (необов’язково)'),
+                    h('input', {
+                        type: 'url', id: 'work-image', name: 'imageUrl',
+                        placeholder: 'https://…', ref: 'imageInput',
+                        value: work.imageUrl,
+                        onInput: event => {
+                            work.imageUrl = event.target.value;
+                        },
+                    }),
+                    error('image-error', this.imageError),
+                ]),
+                field([
+                    h('label', { for: 'work-description' },
+                        'Опис (необов’язково)'),
+                    h('textarea', {
+                        id: 'work-description', name: 'description', rows: 3,
+                        value: work.description,
+                        onInput: event => {
+                            work.description = event.target.value;
+                        },
+                    }),
+                ]),
+                h('button', { type: 'submit' }, 'Додати'),
+            ]);
+        },
+        renderDetail(work) {
+            return h('div', { class: 'work-detail' }, [
+                this.workCard(work, { detailed: true }),
+                h('p', { class: 'detail-links' }, [
+                    h('a', { href: '#/', 'data-link': '' }, '← Усі роботи'),
+                    h('a', {
+                        href: '#/category/' + work.category,
+                        'data-link': '',
+                    }, `Інші роботи категорії «${work.category}»`),
+                ]),
+            ]);
+        },
+        renderNotFound() {
+            return h('div', { class: 'not-found' }, [
+                h('h2', 'Сторінку не знайдено'),
+                h('p', 'Такої роботи чи адреси в портфоліо немає.'),
+                h('a', { href: '#/', 'data-link': '' },
+                    'Повернутися до галереї'),
+            ]);
         },
         async reloadWorks() {
             this.works = await getAllItems();
@@ -435,6 +612,20 @@ const worksApp = Vue.createApp({
         printWorksByCategory(this.works, 'архітектура');
         markOldWorks(this.works);
         printRecentCheck(this.works);
+    },
+    // Вміст секції #works: замість шаблону в index.html – render-функції.
+    // v-model замінено парою value + onInput, v-for – map(), v-if – ?:
+    render() {
+        if (this.page === 'list') {
+            return this.renderList();
+        }
+        if (this.page === 'detail' && !this.loaded) {
+            return h('p', 'Завантаження роботи…');
+        }
+        if (this.page === 'detail' && this.currentWork) {
+            return this.renderDetail(this.currentWork);
+        }
+        return this.renderNotFound();
     },
 });
 
@@ -487,25 +678,49 @@ function showStatus(text, isError = false) {
     apiStatus.classList.toggle('error', isError);
 }
 
+// Ліміт очікування відповіді API (додаткове завдання)
+const REQUEST_TIMEOUT = 5000;
+// Контролер поточного запиту: новий запит скасовує попередній, щоб
+// застаріла відповідь не перезаписала свіжішу
+let currentRequest = null;
+
 // Завантажує роботи з власного сервера: без номера – весь список
 // (GET /api/works), з номером – одну роботу (GET /api/works/:id),
-// і виводить їх у секцію «Натхнення» через renderGallery
+// і виводить їх у секцію «Натхнення» через renderGallery.
+// Таймаут, помилка сервера й відсутність мережі мають різні повідомлення
 async function loadData() {
     const workId = Number(workInput.value);
     const url = workId ? `${API_URL}/${workId}` : API_URL;
+
+    if (currentRequest) {
+        currentRequest.abort();
+    }
+    const controller = new AbortController();
+    currentRequest = controller;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+    }, REQUEST_TIMEOUT);
     showStatus('Завантаження…');
-    reloadButton.disabled = true;
 
     try {
-        const response = await fetch(url);
+        const response = await fetch(url, { signal: controller.signal });
         if (response.status === 404) {
             throw new Error(`Роботу №${workId} не знайдено`);
         }
+        if (response.status >= 500) {
+            throw new Error(`Помилка сервера (код ${response.status}). ` +
+                'Спробуйте пізніше.');
+        }
         if (!response.ok) {
-            throw new Error('Сервер тимчасово недоступний');
+            throw new Error(`Сервер відповів кодом ${response.status}`);
         }
 
         const data = await response.json();
+        if (controller !== currentRequest) {
+            return;
+        }
         console.log(data);
         const works = Array.isArray(data) ? data : [data];
 
@@ -519,16 +734,29 @@ async function loadData() {
         showStatus(workId ? `Робота №${workId}`
             : `Робіт на сервері: ${items.length}`);
     } catch (error) {
+        // Запит скасовано новішим – його результат уже не потрібен
+        if (controller !== currentRequest) {
+            return;
+        }
         console.error(error);
         apiGallery.innerHTML = '';
-        if (error instanceof TypeError) {
+        if (timedOut) {
+            showStatus(`Сервер не відповів за ${REQUEST_TIMEOUT / 1000} с. ` +
+                'Натисніть «Показати», щоб спробувати ще раз.', true);
+        } else if (!navigator.onLine) {
+            showStatus('Немає підключення до мережі. Перевірте ' +
+                'з’єднання і спробуйте ще раз.', true);
+        } else if (error instanceof TypeError) {
             showStatus('Не вдалося зв’язатися із сервером. Перевірте, ' +
                 'чи він запущений, і натисніть «Показати».', true);
         } else {
             showStatus(error.message, true);
         }
     } finally {
-        reloadButton.disabled = false;
+        clearTimeout(timer);
+        if (controller === currentRequest) {
+            currentRequest = null;
+        }
     }
 }
 
